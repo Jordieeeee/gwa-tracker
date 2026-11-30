@@ -34,6 +34,18 @@ export function errorHandler(err, req, res, next) {
   if (err.type === 'entity.too.large') {
     return res.status(413).json({ error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large (max 10kb)' } });
   }
+  // Wrong password / missing database / missing tables: a configuration problem,
+  // not a sleeping database. Log a precise hint server-side; never echo details to clients.
+  const DB_CONFIG = { '28P01': 'authentication failed: check the password in DATABASE_URL',
+    '28000': 'authorization failed: check the user in DATABASE_URL',
+    '3D000': 'database does not exist: check DATABASE_URL',
+    '42P01': 'table missing: run db/schema.sql in the Supabase SQL Editor' };
+  if (DB_CONFIG[err.code]) {
+    console.error('[db]', DB_CONFIG[err.code]);
+    return res.status(503).json({
+      error: { code: 'DATABASE_MISCONFIGURED', message: "The server can't reach the database right now. Please try again later." },
+    });
+  }
   const isDbDown =
     DB_UNAVAILABLE.has(err.code) || /timeout|terminat|connect/i.test(err.message || '');
   console.error('[api]', req.method, req.originalUrl, err);

@@ -9,6 +9,7 @@ const toRecordSummary = (r) => ({
   gwa: r.gwa === null ? null : Number(r.gwa),
   standing: r.standing,
   createdAt: r.created_at,
+  ...(r.subject_count !== undefined ? { subjectCount: r.subject_count } : {}),
 });
 
 export function createRecordsRepo(pool) {
@@ -41,13 +42,52 @@ export function createRecordsRepo(pool) {
       return gradeScaleCache;
     },
 
-    async listRecords(limit = 50) {
+    // profile (optional): nickname, matched case-insensitively. Not authentication.
+    async listRecords(limit = 50, profile = null) {
       const { rows } = await pool.query(
-        `SELECT id, student_alias, academic_year, semester, total_units, gwa, standing, created_at
-           FROM records ORDER BY created_at DESC, id DESC LIMIT $1`,
-        [limit],
+        `SELECT r.id, r.student_alias, r.academic_year, r.semester, r.total_units, r.gwa, r.standing,
+                r.created_at,
+                (SELECT count(*)::int FROM record_subjects s WHERE s.record_id = r.id) AS subject_count
+           FROM records r
+          WHERE $2::text IS NULL OR lower(r.student_alias) = lower($2::text)
+          ORDER BY r.created_at DESC, r.id DESC LIMIT $1`,
+        [limit, profile],
       );
       return rows.map(toRecordSummary);
+    },
+
+    // Distinct nicknames (case-insensitive), most recently active first.
+    async listProfiles(limit = 100) {
+      const { rows } = await pool.query(
+        `SELECT (array_agg(student_alias ORDER BY created_at DESC))[1] AS alias,
+                count(*)::int AS record_count, max(created_at) AS last_recorded_at
+           FROM records GROUP BY lower(student_alias)
+          ORDER BY max(created_at) DESC LIMIT $1`,
+        [limit],
+      );
+      return rows.map((r) => ({ alias: r.alias, recordCount: r.record_count, lastRecordedAt: r.last_recorded_at }));
+    },
+
+    // Every record of one profile, with its subjects (two queries, no N+1).
+    async listProfileRecordsWithSubjects(profile, limit = 200) {
+      const { rows } = await pool.query(
+        `SELECT id, student_alias, academic_year, semester, total_units, gwa, standing, created_at
+           FROM records WHERE lower(student_alias) = lower($1)
+          ORDER BY created_at DESC, id DESC LIMIT $2`,
+        [profile, limit],
+      );
+      if (rows.length === 0) return [];
+      const ids = rows.map((r) => r.id);
+      const subs = await pool.query(
+        `SELECT record_id, subject_code, units, grade_mark
+           FROM record_subjects WHERE record_id = ANY($1::bigint[]) ORDER BY id`,
+        [ids],
+      );
+      const byRecord = new Map(ids.map((id) => [id, []]));
+      for (const s of subs.rows) {
+        byRecord.get(s.record_id).push({ code: s.subject_code, units: s.units, grade: s.grade_mark });
+      }
+      return rows.map((r) => ({ ...toRecordSummary(r), subjects: byRecord.get(r.id) }));
     },
 
     async getRecordById(id) {

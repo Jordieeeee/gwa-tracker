@@ -1,10 +1,176 @@
 @import "tailwindcss";
 
-@theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---- Semantic tokens. Components use these names, never raw hex. ---- */
+:root {
+  --canvas: #F7F6F0;
+  --sidebar: #F1F0E9;
+  --surface: #FFFFFF;
+  --subtle: #EFEEE7;
+  --ink: #202A25;
+  --ink-2: #66736B;
+  --ink-3: #85918A;
+  --line: #E2E6DF;
+  --line-strong: #CDD3CA;
+  --brand: #203C34;
+  --brand-strong: #142C25;
+  --on-brand: #F7F6F0;
+  --brand-soft: #E7EDE5;
+  --sage: #A8BBA5;
+  --muted-green: #668B79;
+  --gold: #C5A572;
+  --gold-ink: #8A6A35;
+  --success: #367A56;
+  --success-soft: #E5F0E9;
+  --warning: #9A6E22;
+  --warning-soft: #F6EEDD;
+  --error: #B94A48;
+  --error-soft: #F7E7E6;
+  --ring: #668B79;
+  --elevated: #FFFFFF;
+  --glass: rgb(255 255 255 / 0.58);
+  --glass-strong: rgb(255 255 253 / 0.86);
+  --glass-line: rgb(255 255 255 / 0.75);
+  --glow: rgb(197 165 114 / 0.30);
+  --glow-2: rgb(168 187 165 / 0.42);
+  --shadow: 0 1px 2px rgb(32 42 37 / 0.05), 0 6px 18px -10px rgb(32 42 37 / 0.14);
+  --shadow-lg: 0 1px 2px rgb(20 44 37 / 0.05), 0 18px 40px -16px rgb(20 44 37 / 0.28);
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.95), inset 0 0 0 1px rgb(255 255 255 / 0.25);
+  color-scheme: light;
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-indigo-600);
-  outline-offset: 2px;
+.dark {
+  --canvas: #101A16;
+  --sidebar: #14221C;
+  --surface: #1B2D24;
+  --elevated: #24382D;
+  --subtle: #22362B;
+  --ink: #EDF1EB;
+  --ink-2: #A7B6AA;
+  --ink-3: #7F9185;
+  --line: #2C4035;
+  --line-strong: #3B5246;
+  --brand: #B5C8AF;
+  --brand-strong: #CFDCCA;
+  --on-brand: #101A16;
+  --brand-soft: #263D31;
+  --gold: #C5A572;
+  --gold-ink: #D9BE8E;
+  --success: #86C59E;
+  --success-soft: #1D3828;
+  --warning: #E0B86E;
+  --warning-soft: #3A3020;
+  --error: #E6928F;
+  --error-soft: #3D2322;
+  --ring: #B5C8AF;
+  --glass: rgb(30 50 40 / 0.55);
+  --glass-strong: rgb(30 50 40 / 0.82);
+  --glass-line: rgb(181 200 175 / 0.14);
+  --glow: rgb(197 165 114 / 0.13);
+  --glow-2: rgb(102 139 121 / 0.26);
+  --shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-lg: 0 24px 48px -16px rgb(0 0 0 / 0.65);
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.07);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-serif: "Playfair Display Variable", Georgia, "Times New Roman", serif;
+
+  --color-canvas: var(--canvas);
+  --color-sidebar: var(--sidebar);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-elevated: var(--elevated);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-on-brand: var(--on-brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-sage: var(--sage);
+  --color-muted-green: var(--muted-green);
+  --color-gold: var(--gold);
+  --color-gold-ink: var(--gold-ink);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-error: var(--error);
+  --color-error-soft: var(--error-soft);
+  --shadow-card: var(--shadow);
+  --shadow-pop: var(--shadow-lg);
+}
+
+@layer base {
+  html { background: var(--canvas); }
+  /* Restrained ambient lighting behind the content. */
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(42rem 30rem at 92% -6%, var(--glow), transparent 65%),
+      radial-gradient(38rem 28rem at 30% 18%, color-mix(in srgb, var(--glow-2) 70%, transparent), transparent 65%),
+      radial-gradient(46rem 34rem at 70% 75%, var(--glow-2), transparent 65%),
+      radial-gradient(30rem 24rem at 5% 100%, var(--glow), transparent 65%);
+  }
+  body {
+    @apply text-ink font-sans antialiased;
+    background: transparent;
+    font-feature-settings: "cv11";
+  }
+  h1, h2, h3 { text-wrap: balance; }
+  ::selection { background: color-mix(in srgb, var(--sage) 45%, transparent); }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  dialog::backdrop { background: rgb(17 27 23 / 0.45); }
+}
+
+/* Glass surfaces. Readable solid fallback where backdrop-filter is unsupported. */
+@utility glass {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--highlight), var(--shadow);
+  @supports (backdrop-filter: blur(1px)) {
+    background: var(--glass);
+    backdrop-filter: blur(20px) saturate(160%);
+    border-color: var(--glass-line);
+  }
+}
+/* Featured glass: a touch more opaque, deeper shadow. */
+@utility glass-strong {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--highlight), var(--shadow-lg);
+  @supports (backdrop-filter: blur(1px)) {
+    background: var(--glass-strong);
+    backdrop-filter: blur(28px) saturate(170%);
+    border-color: var(--glass-line);
+  }
+}
+
+@keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes pop-in { from { opacity: 0; scale: 0.97 } to { opacity: 1; scale: 1 } }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px) } to { opacity: 1; transform: none } }
+@utility anim-fade { animation: fade-in 180ms ease-out; }
+@utility anim-pop { animation: pop-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@utility anim-menu { animation: menu-in 150ms ease-out; }
+
+@utility num {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
