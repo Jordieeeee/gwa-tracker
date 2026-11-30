@@ -13,6 +13,9 @@ export default defineConfig({
     port: 5173,
     // In development, the React app calls /api and Vite forwards it to Express.
     proxy: { '/api': 'http://localhost:3000' },
+    // Windows locks images while they are being copied or open in a viewer, which
+    // makes the watcher throw EBUSY. Static images don't need hot reload.
+    watch: { ignored: ['**/public/**/*.{png,jpg,jpeg,gif,webp,ico}'] },
     fs: { allow: ['..'] }, // allow importing ../shared
   },
 });

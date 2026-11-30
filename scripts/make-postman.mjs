@@ -40,12 +40,12 @@ const req = (name, method, path, { body, raw, contentType = 'application/json', 
 
 const collection = {
   info: {
-    name: 'GWA Tracker API (IT 412)',
+    name: 'Acadé API (IT 412)',
     description: 'Run in order. Set baseUrl to your Render URL. Screenshot each response for Part 4.',
     schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
   },
   variable: [
-    { key: 'baseUrl', value: 'https://YOUR-APP.onrender.com' },
+    { key: 'baseUrl', value: 'https://gwa-tracker.onrender.com' },
     { key: 'recordId', value: '' },
   ],
   item: [
@@ -60,6 +60,13 @@ const collection = {
     }),
     req('GET all records (200)', 'GET', '/api/records', { tests: expect(200) }),
     req('GET one record (200)', 'GET', '/api/records/{{recordId}}', { tests: expect(200) }),
+    req('GET records of one profile (200)', 'GET', '/api/records?profile=Postman%20Demo&limit=20', { tests: expect(200) }),
+    req('GET profiles (200)', 'GET', '/api/profiles', { tests: expect(200) }),
+    req('GET analytics for a profile (200)', 'GET', '/api/analytics?profile=Postman%20Demo', {
+      tests: expect(200, "pm.test('Has summary', () => pm.expect(pm.response.json().data.summary).to.be.an('object'));"),
+    }),
+    req('GET analytics without profile (400)', 'GET', '/api/analytics', { tests: expect(400) }),
+    req('GET standing rules (200)', 'GET', '/api/standing-rules', { tests: expect(200) }),
     req('POST invalid grade 4.00 (400)', 'POST', '/api/records', {
       body: mutate((b) => (b.subjects[0].grade = '4.00')),
       tests: expect(400, errorField('subjects[0].grade')),

@@ -1,10 +1,14 @@
-# GWA Tracker
+# Acadé
 
-IT 412 Platform Technologies final project: a Cloud PaaS web app with a REST API.
+**Acadé: A Cloud-Based GWA Tracker and Academic Performance Analytics System**. *Every grade tells a story.*
+
+IT 412 Platform Technologies final project (Batangas State University – The National Engineering University): a Cloud PaaS web app with a REST API.
 
 A student enters one semester's subjects. The **server** validates them, computes the weighted GWA and an academic standing with reasons, saves the record to a managed cloud database, and shows it back.
 
-**Live URL:** `https://YOUR-APP.onrender.com` (fill in after deploying)
+**Live URL:** https://gwa-tracker.onrender.com/
+
+**Modules:** Overview · GWA Calculator · Performance Analytics · Academic Records (record details, CSV export). Preferences (theme, calculator defaults, grading rules) and About are dialogs in the sidebar. One global profile selector in the header. Light and dark themes, responsive to phone width.
 
 ---
 
@@ -33,7 +37,7 @@ These rules are **placeholders**, not official BatStateU policy. Check them agai
 
 | Layer | Choice |
 |---|---|
-| Frontend | React 19 + Vite + Tailwind CSS, react-router-dom |
+| Frontend | React 19 + Vite + Tailwind CSS 4, react-router-dom, Recharts, Radix UI (Select, Dialog), Lucide icons, self-hosted Playfair Display + Plus Jakarta Sans |
 | Backend | Node.js 22 + Express 5 |
 | Database | Supabase Postgres via `pg` (Session pooler) |
 | Validation | zod, one schema in `shared/` used by both the form and the API |
@@ -52,7 +56,7 @@ Browser ──HTTPS──> Render Web Service (Express)
 ## Project structure
 
 ```
-client/          React app (pages, components, api.js)
+client/          React app: pages/, components/ (ui kit, charts, shell), lib/ (prefs, toasts, data hook, CSV)
 server/
   config/        standing.js: honors rules (PLACEHOLDERS)
   db/            pool.js: Postgres connection
@@ -60,10 +64,11 @@ server/
   repositories/  records.repo.js: all SQL, parameterized, transaction on save
   routes/        api.routes.js: the REST endpoints
   services/      gwa.service.js: GWA + standing logic (pure, unit-tested)
-shared/          constants + zod schema used by client AND server
+                 analytics.service.js: per-profile analytics + insights (pure, unit-tested)
+shared/          constants, zod schema, term ordering/revision rules: used by client AND server
 db/schema.sql    tables, grade_scale seed, RLS
 tests/           unit tests + API integration tests
-postman/         Postman collection (14 requests)
+postman/         Postman collection (19 requests)
 .github/workflows/keepalive.yml
 ```
 
@@ -82,8 +87,11 @@ All responses are JSON. Errors always look like:
 |---|---|---|---|
 | GET | `/api/health` | 200 | 503 if the database is down |
 | GET | `/api/grade-scale` | 200 | 503 |
-| GET | `/api/records` | 200 (newest 50) | 503 |
-| GET | `/api/records/:id` | 200 | 400 bad id, 404 not found |
+| GET | `/api/records` | 200 (newest 50). Optional `?profile=<nickname>&limit=1-200`; each row now also has `subjectCount` | 400 bad query, 503 |
+| GET | `/api/records/:id` | 200. Also returns `gwaUnits`, `isActiveRevision`, and per subject `counted`, `excludedByRule`, `weighted` | 400 bad id, 404 not found |
+| GET | `/api/profiles` | 200: distinct nicknames, most recent first | 503 |
+| GET | `/api/analytics?profile=…[&academicYear=…][&semester=…]` | 200: summary, terms, subjects, distribution, insights | 400 missing/bad query, 503 |
+| GET | `/api/standing-rules` | 200: the configured (provisional) standing rules | |
 | POST | `/api/records` | **201** + `Location` header | **400** invalid input or JSON, 413 too large, 415 not JSON, 429 rate limited, 503 |
 
 **POST body:**
@@ -110,6 +118,16 @@ All responses are JSON. Errors always look like:
   - **Dean's Lister**: every Dean's List rule passes.
   - **Good Standing**: everything else, with the reason it missed Dean's List.
 
+**Analytics rules** (`server/services/analytics.service.js`, `shared/terms.js`):
+- **Profile** = all records with the same nickname (case-insensitive). This is a demonstration strategy, **not authentication**: anyone can view any nickname.
+- **Re-submitted semesters:** if a profile saves the same academic year + semester more than once, only the latest submission counts. Earlier ones stay in Academic Records marked *superseded*. Nothing is deleted.
+- **Cumulative GWA** = Σ(grade × units) ÷ Σ counted units over every counted subject of the active semesters, computed by the same `evaluate()` as the semestral GWA. It is **not** an average of semestral GWAs. Repeated subject codes across semesters (retakes) are all counted; confirm this against official policy.
+- **Change** = this semester's GWA − the previous recorded semester's GWA. Negative = improvement.
+- **Insights** are fixed rules over those numbers (no AI service). They do not predict outcomes.
+- Records are **read-only**: with no sign-in, ownership can't be proven, so edit/delete is not offered.
+
+No database migration is needed for this version: the schema is unchanged.
+
 ---
 
 ## Setup
@@ -120,6 +138,12 @@ All responses are JSON. Errors always look like:
 3. **Connect** → copy the **Session pooler** connection string (port 5432) and put in your password.
    Do **not** use the direct `db.xxx.supabase.co` string: it is IPv6-only and Render can't reach it.
    Do **not** add `?sslmode=...` to it; the app sets SSL itself.
+
+### Troubleshooting: "The server can't reach the database"
+Check `GET /api/health` and the server log (it names the cause, never the password):
+- `[db] authentication failed` → the password in `DATABASE_URL` is wrong or still `YOUR_PASSWORD`. Supabase → Project Settings → Database → reset the password, then paste the Session pooler string with it into `.env` (local) and Render → Environment. Percent-encode special characters (`@` → `%40`, `#` → `%23`).
+- `[db] table missing` → run `db/schema.sql` in the Supabase SQL Editor.
+- `DATABASE_UNAVAILABLE` (503) → project paused (Supabase dashboard → Restore) or a network problem.
 
 ### 2. Run locally
 Requires Node 22.9 or newer.
@@ -154,7 +178,7 @@ The `Keep alive` workflow then calls `/api/health` every 3 days. You can also ru
 ## Testing
 
 ```bash
-npm test          # 19 unit tests: GWA logic + validation rules
+npm test          # 34 tests: GWA logic, validation, analytics rules, and API routes (in-memory repo, no DB needed)
 npm run test:api  # 13 API tests against the database in .env (adds test rows; use a test project)
 ```
 

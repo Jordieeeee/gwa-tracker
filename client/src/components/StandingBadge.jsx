@@ -1,16 +1,17 @@
 import { STANDING_LABELS } from '../../../shared/constants.js';
+import { cx } from './ui.jsx';
 
 const STYLES = {
-  DEANS_LISTER: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
-  GOOD_STANDING: 'bg-sky-50 text-sky-800 ring-sky-200',
-  HAS_DEFICIENCY: 'bg-amber-50 text-amber-900 ring-amber-300',
-  NOT_COMPUTABLE: 'bg-slate-100 text-slate-700 ring-slate-300',
+  DEANS_LISTER: 'bg-[color-mix(in_srgb,var(--gold)_18%,transparent)] text-gold-ink border-gold/40',
+  GOOD_STANDING: 'bg-success-soft text-success border-success/25',
+  HAS_DEFICIENCY: 'bg-warning-soft text-warning border-warning/30',
+  NOT_COMPUTABLE: 'bg-subtle text-ink-2 border-line-strong',
 };
 
-// The label is text, so the meaning never depends on color alone.
-export default function StandingBadge({ standing }) {
+// Text label, so meaning never depends on color. Standing is indicative: the rules are placeholders.
+export default function StandingBadge({ standing, className }) {
   return (
-    <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-sm font-medium ring-1 ring-inset ${STYLES[standing] ?? STYLES.NOT_COMPUTABLE}`}>
+    <span className={cx('inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap', STYLES[standing] ?? STYLES.NOT_COMPUTABLE, className)}>
       {STANDING_LABELS[standing] ?? standing}
     </span>
   );

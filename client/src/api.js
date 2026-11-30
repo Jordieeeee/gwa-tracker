@@ -27,9 +27,19 @@ async function request(path, options = {}) {
   return json.data;
 }
 
+const qs = (params) => {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') p.set(k, v);
+  const s = p.toString();
+  return s ? `?${s}` : '';
+};
+
 export const api = {
   gradeScale: () => request('/grade-scale'),
-  listRecords: () => request('/records'),
+  standingRules: () => request('/standing-rules'),
+  profiles: () => request('/profiles'),
+  listRecords: ({ profile, limit } = {}) => request(`/records${qs({ profile, limit })}`),
   getRecord: (id) => request(`/records/${encodeURIComponent(id)}`),
+  analytics: ({ profile, academicYear, semester }) => request(`/analytics${qs({ profile, academicYear, semester })}`),
   createRecord: (body) => request('/records', { method: 'POST', body: JSON.stringify(body) }),
 };
